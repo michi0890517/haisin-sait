@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>LIVEPLAY β - RAS配信デモ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0b0b10;
+      color: #f5f5f5;
+    }
+    header {
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #11111a;
+      border-bottom: 1px solid #252537;
+    }
+    .logo {
+      color: #6ae3ff;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 2fr 1.2fr;
+      gap: 16px;
+      padding: 16px;
+    }
+    .card {
+      background: #151521;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid #23233a;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    h2 {
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    /* ライブ枠 */
+    .live-wrapper {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      background: #000;
+    }
+    .live-wrapper iframe {
+      width: 100%;
+      height: 420px;
+      border: none;
+    }
+    .live-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #aaa;
+      pointer-events: none;
+    }
+    .live-meta {
+      margin-top: 8px;
+      font-size: 13px;
+      opacity: 0.85;
+    }
+    .live-meta span {
+      display: inline-block;
+      margin-right: 10px;
+    }
+
+    /* ポイントBET */
+    .points { font-size: 32px; font-weight: bold; }
+    .label { font-size: 12px; opacity: 0.8; margin-top: 4px; }
+
+    .bet-row {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .bet-row input {
+      width: 80px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      border: 1px solid #353554;
+      background: #10101a;
+      color: #f5f5ff;
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .bet-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      padding: 8px;
+      border-radius: 999px;
+      border: none;
+      font-size: 14px;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.05s ease;
+    }
+    button.primary { background: #42e3ff; }
+    button.danger { background: #ff4c7f; }
+    button.util { background: #27273a; font-size: 12px; padding: 6px 10px; }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+    button:active {
+      transform: translateY(0);
+      box-shadow: none;
+      opacity: 0.9;
+    }
+
+    .history-list { max-height: 200px; overflow-y: auto; font-size: 12px; margin-top: 10px; }
+    .history-item { padding: 4px 0; border-bottom: 1px dashed #2b2b41; }
+    .result-win { color: #6affc1; }
+    .result-lose { color: #ff6a8f; }
+
+    .badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      border-radius: 999px;
+      border: 1px solid #3b3b69;
+      color: #b7b7ff;
+    }
+
+    /* 配信者一覧 */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 8px;
+    }
+    .search-row input {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid #34345a;
+      background: #10101a;
+      color: #f5f5ff;
+      font-size: 13px;
+    }
+    .streamer-list {
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 4px;
+    }
+    .streamer-item {
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .streamer-item + .streamer-item {
+      margin-top: 4px;
+    }
+    .streamer-item:hover {
+      background: #1e1e30;
+      border-color: #30305a;
+    }
+    .streamer-item.active {
+      background: #202044;
+      border-color: #6ae3ff;
+    }
+    .streamer-name { font-weight: 600; }
+    .streamer-meta {
+      font-size: 11px;
+      opacity: 0.8;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #23233b;
+      color: #c1c1ff;
+      margin-right: 4px;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">LIVEPLAY β</div>
+    <nav>RAS配信サイト（デモ）</nav>
+  </header>
+
+  <main class="container">
+    <!-- 左：ライブ配信＋配信者一覧 -->
+    <section>
+      <div class="card">
+        <h2>ライブ配信</h2>
+
+        <div class="live-wrapper">
+          <!-- ここをJSで差し替え -->
+          <iframe id="liveFrame" src="" allowfullscreen></iframe>
+          <div class="live-empty" id="liveEmptyText">
+            左下の「配信者一覧」から配信者を選んでください
+          </div>
+        </div>
+
+        <div class="live-meta" id="liveMeta">
+          <span>配信者: ー</span>
+          <span>ゲーム: ー</span>
+          <span>プラットフォーム: ー</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>配信者一覧</h2>
+        <div class="search-row">
+          <input id="searchInput" type="text" placeholder="配信者名 or ゲーム名で検索">
+          <button class="util" id="clearSearch">クリア</button>
+        </div>
+        <div class="streamer-list" id="streamerList">
+          <!-- JSで配信者が追加される -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：ポイントBET機能 -->
+    <aside>
+      <div class="card">
+        <h2>ポイントベット（デモ）</h2>
+
+        <div class="label">現在ポイント</div>
+        <div class="points" id="pointsDisplay">1,000 pt</div>
+        <div class="badge">※テスト用ポイント｜お金とは無関係</div>
+
+        <div class="bet-row">
+          <span>ラウンド:</span>
+          <span id="roundDisplay">1</span>
+        </div>
+
+        <div class="bet-row">
+          <span>ベット:</span>
+          <input type="number" id="betInput" value="100" min="10" step="10">
+          <button class="util" id="maxBtn">MAX</button>
+        </div>
+
+        <p style="margin-top:10px;">このラウンド、<strong>勝つ</strong>？それとも<strong>負ける</strong>？</p>
+
+        <div class="bet-options">
+          <button class="primary" id="btnWin">勝つにBET</button>
+          <button class="danger" id="btnLose">負けるにBET</button>
+        </div>
+
+        <p id="resultDisplay" style="margin-top:10px;"></p>
+      </div>
+
+      <div class="card">
+        <h2>履歴</h2>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // ===== 配信者データ（ここを書き換えていけばOK） =====
+    // youtubeId: https://www.youtube.com/watch?v=XXXXXX の「XXXXXX」の部分
+    const streamers = [
+      {
+        id: "ras_demo",
+        name: "RAS デモ",
+        platform: "youtube",
+        youtubeId: "dQw4w9WgXcQ", // ←ここを自分の動画IDに変えたら自分の配信/動画が映る
+        game: "VALORANT",
+        tags: ["日本", "ランク", "デモ"]
+      },
+      {
+        id: "test_apex",
+        name: "Apex配信テスト",
+        platform: "youtube",
+        youtubeId: "5qap5aO4i9A", // ここも好きなIDに変えてOK
+        game: "Apex Legends",
+        tags: ["テスト", "カジュアル"]
+      },
+      // Twitchを使いたい場合のサンプル（コメントアウト）
+      /*
+      {
+        id: "twitch_sample",
+        name: "Twitchサンプル",
+        platform: "twitch",
+        twitchChannel: "example_channel",
+        game: "Rust",
+        tags: ["Twitch", "海外"]
+      }
+      */
+    ];
+
+    // ===== ライブプレイヤー制御 =====
+    const liveFrame = document.getElementById("liveFrame");
+    const liveEmptyText = document.getElementById("liveEmptyText");
+    const liveMeta = document.getElementById("liveMeta");
+    const streamerListEl = document.getElementById("streamerList");
+    const searchInput = document.getElementById("searchInput");
+    const clearSearch = document.getElementById("clearSearch");
+
+    let currentStreamerId = null;
+
+    function setLiveStreamer(streamer) {
+      currentStreamerId = streamer.id;
+
+      if (streamer.platform === "youtube") {
+        liveFrame.src = `https://www.youtube.com/embed/${streamer.youtubeId}?autoplay=1`;
+      } else if (streamer.platform === "twitch") {
+        // 公開するときは parent= を自分のドメインに変える
+        liveFrame.src = `https://player.twitch.tv/?channel=${streamer.twitchChannel}&parent=localhost`;
+      }
+
+      liveEmptyText.style.display = "none";
+      liveMeta.innerHTML = `
+        <span>配信者: ${streamer.name}</span>
+        <span>ゲーム: ${streamer.game}</span>
+        <span>プラットフォーム: ${streamer.platform}</span>
+      `;
+
+      // 一覧のアクティブ表示更新
+      [...streamerListEl.children].forEach(item => {
+        if (item.dataset.id === streamer.id) {
+          item.classList.add("active");
+        } else {
+          item.classList.remove("active");
+        }
+      });
+    }
+
+    function renderStreamerList(filterText = "") {
+      streamerListEl.innerHTML = "";
+      const keyword = filterText.trim().toLowerCase();
+
+      const filtered = streamers.filter(s => {
+        if (!keyword) return true;
+        const target = (s.name + " " + s.game + " " + (s.tags || []).join(" ")).toLowerCase();
+        return target.includes(keyword);
+      });
+
+      if (filtered.length === 0) {
+        streamerListEl.innerHTML = `<div style="font-size:12px; opacity:0.7;">該当する配信者はいません</div>`;
+        return;
+      }
+
+      filtered.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "streamer-item";
+        div.dataset.id = s.id;
+        if (s.id === currentStreamerId) {
+          div.classList.add("active");
+        }
+        div.innerHTML = `
+          <div class="streamer-name">${s.name}</div>
+          <div class="streamer-meta">
+            <span>${s.game}</span>・<span>${s.platform}</span>
+          </div>
+          <div>
+            ${(s.tags || []).map(t => `<span class="tag">${t}</span>`).join(" ")}
+          </div>
+        `;
+        div.onclick = () => setLiveStreamer(s);
+        streamerListEl.appendChild(div);
+      });
+    }
+
+    searchInput.addEventListener("input", () => {
+      renderStreamerList(searchInput.value);
+    });
+
+    clearSearch.onclick = () => {
+      searchInput.value = "";
+      renderStreamerList("");
+    };
+
+    // 初期表示：一覧だけ出しておく
+    renderStreamerList();
+
+    // ===== ポイントBETロジック =====
+    let points = 1000;
+    let round = 1;
+
+    const display = document.getElementById("pointsDisplay");
+    const resultDisplay = document.getElementById("resultDisplay");
+    const historyList = document.getElementById("historyList");
+    const roundDisplay = document.getElementById("roundDisplay");
+    const betInput = document.getElementById("betInput");
+    const maxBtn = document.getElementById("maxBtn");
+
+    function updatePoints() {
+      display.textContent = points.toLocaleString("ja-JP") + " pt";
+    }
+
+    function updateRound() {
+      roundDisplay.textContent = round;
+    }
+
+    function addHistory(text) {
+      const div = document.createElement("div");
+      div.className = "history-item";
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 8);
+      div.textContent = `[R${round - 1} | ${time}] ${text}`;
+      historyList.prepend(div);
+    }
+
+    function bet(type) {
+      let bet = parseInt(betInput.value || "0", 10);
+      if (isNaN(bet) || bet <= 0) {
+        alert("ベットポイントを入力してね（10以上おすすめ）");
+        return;
+      }
+      if (bet > points) {
+        alert("ポイントが足りません！");
+        return;
+      }
+
+      points -= bet;
+
+      const win = Math.random() < 0.5; // 2分の1
+
+      if ((type === "win" && win) || (type === "lose" && !win)) {
+        const payout = Math.round(bet * 1.8);
+        points += payout;
+        resultDisplay.innerHTML =
+          `<span class="result-win">🎉 的中！ +${(payout - bet).toLocaleString("ja-JP")} pt（払い戻し ${payout.toLocaleString("ja-JP")} pt）</span>`;
+        addHistory(`的中｜予想: ${type === "win" ? "勝ち" : "負け"}｜ベット ${bet} → 払い戻し ${payout}`);
+      } else {
+        resultDisplay.innerHTML =
+          `<span class="result-lose">❌ ハズレ… -${bet.toLocaleString("ja-JP")} pt</span>`;
+        addHistory(`ハズレ｜予想: ${type === "win" ? "勝ち" : "負け"}｜-${bet}`);
+      }
+
+      round++;
+      updatePoints();
+      updateRound();
+    }
+
+    document.getElementById("btnWin").onclick = () => bet("win");
+    document.getElementById("btnLose").onclick = () => bet("lose");
+    maxBtn.onclick = () => {
+      betInput.value = points;
+    };
+
+    updatePoints();
+    updateRound();
+  </script>
+</body>
+</html>
